@@ -7,8 +7,9 @@ const odds = a => sum(a.map(x => x%2));
 const ratio = n => n + ":" + (6-n);
 const cacheKey = "ssq-history.snapshot.v1";
 const onlineURL = "https://raw.githubusercontent.com/TEAShallowInk/ssq-history/main/draws.json";
+const backupURL = "https://api.github.com/repos/TEAShallowInk/ssq-history/contents/draws.json?ref=main";
 let data = [], current = "history", page = 1, n = 50, requestID = 0;
-let source = "", fromFile = false;
+let source = "";
 const size = 12;
 
 function ticket(text) {
@@ -85,9 +86,10 @@ function demo() {
 }
 
 async function fetchJSON(url) {
-  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),8000);
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),5000);
   try {
-    const response=await fetch(url,{signal:controller.signal,cache:"no-store",credentials:"omit"});
+    const headers=url===backupURL?{Accept:"application/vnd.github.raw+json"}:{};
+    const response=await fetch(url,{signal:controller.signal,cache:"no-store",credentials:"omit",headers});
     if (!response.ok) throw Error("读取失败");
     const raw=await response.json();
     return {raw,rows:normalize(raw,true)};
@@ -95,11 +97,15 @@ async function fetchJSON(url) {
 }
 
 function showData(rows, label, message="", csv=false) {
+  const same=!csv && data.length>0 && JSON.stringify(data)===JSON.stringify(rows);
   data=rows;
-  fromFile=csv;
   source=label;
   $("back").hidden=!csv;
   $("refresh").disabled=csv;
+  $("export").disabled=false;
+  all("nav button").forEach(btn=>btn.disabled=false);
+  if (!message && !csv && Date.now()-Date.parse(rows[0].day+"T22:00:00+08:00")>4*86400000)
+    message="最近记录距今已超过 4 天，数据可能延迟。请对照官方公告或导入新数据。";
   $("notice").textContent=message;
   const first=rows[0];
   $("source").textContent=label+" · "+rows.length+" 期 · "+rows.at(-1).day+" 至 "+first.day;
@@ -111,6 +117,10 @@ function showData(rows, label, message="", csv=false) {
   $("metrics").innerHTML=["和值","奇偶比","大小比"].map((k,i)=>'<span>'+k+'<b>'+[first.total,ratio(first.odd),ratio(first.big)][i]+'</b></span>').join("");
   spark(rows.slice(0,16).reverse());
   $("scope").textContent=label+" · 核对全部 "+rows.length+" 期，仅列常规一至六等奖，不含福运奖或派奖。请以官方公告为准。";
+  if (same) {
+    if ($("wins").querySelector(".ticketRow")) check();
+    return;
+  }
   $("wins").replaceChildren();
   $("tickets").replaceChildren();
   $("n").max=Math.min(rows.length,200);
@@ -134,7 +144,7 @@ async function refresh(force=false) {
     showData(cache.rows,"开奖数据 · 15 分钟缓存");
     return;
   }
-  const latest=fetchJSON(onlineURL).catch(()=>null);
+  const latest=fetchJSON(onlineURL).catch(()=>fetchJSON(backupURL)).catch(()=>null);
   const local=await fetchJSON("./draws.json").catch(()=>null);
   if (id!==requestID) return;
   const saved=cache && (!local || cache.rows[0].code>=local.rows[0].code)?cache:local;
@@ -146,12 +156,7 @@ async function refresh(force=false) {
   if (id!==requestID) return;
   if (result && (!saved || result.rows[0].code>=saved.rows[0].code)) {
     try {localStorage.setItem(cacheKey,JSON.stringify({raw:result.raw,time:Date.now()}));} catch {}
-    if (saved && data===saved.rows && JSON.stringify(data)===JSON.stringify(result.rows)) {
-      source="开奖数据 · 定时同步";
-      $("source").textContent=source+" · 200 期 · "+data.at(-1).day+" 至 "+data[0].day;
-      $("scope").textContent=$("scope").textContent.replace("已保存的开奖数据",source);
-      $("refresh").disabled=false;
-    } else showData(result.rows,"开奖数据 · 定时同步");
+    showData(result.rows,"开奖数据 · 定时同步");
   } else if (saved) showData(saved.rows,saved===cache?"浏览器缓存":"站点快照","暂时无法取得更新的记录，当前显示已保存的真实开奖数据。可导入 CSV。");
   else showData(demo(),"模拟数据","未能读取开奖数据。当前为模拟数据，核对结果仅作演示。请刷新或导入 CSV。");
 }
@@ -390,4 +395,6 @@ $("csv").onchange=async()=>{
 window.addEventListener("load",()=>{
   if(current==="stats"&&data.length&&window.Plotly) renderStats();
 });
+$("export").disabled=true;
+all("nav button").forEach(btn=>btn.disabled=true);
 refresh();
