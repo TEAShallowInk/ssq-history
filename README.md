@@ -1,14 +1,21 @@
 # 双色球历史数据查询与分析系统
 
-## 全程用浏览器部署
+[打开网页版](https://teashallowink.github.io/ssq-history/) · [查看数据更新状态](https://github.com/TEAShallowInk/ssq-history/actions/workflows/refresh.yml)
 
-1. 登录 [GitHub](https://github.com/new)，创建仓库，例如 ssq-history。若代码可公开，选 Public。勾选 Add README，点击 Create repository。
-2. 在仓库首页选 Add file → Upload files，拖入 `app.py` 和 `requirements.txt`，点 Commit changes。确认两个文件都在仓库根目录。
-3. 登录 [Streamlit Community Cloud](https://share.streamlit.io/)，关联 GitHub。点击 Create app，选择从 GitHub 部署，填写仓库、默认分支（通常为 main）和入口 `app.py`。
-4. 可自定义 App URL，点击 Deploy。安装完成后收藏生成的 `https://你的应用名.streamlit.app`，以后直接打开。详见[官方部署指南](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)。
+打开网址即可查询和分析，无需登录或安装软件。历史查询支持部分期号及年、月、日筛选。统计与选号共用最近 1 至 200 期的范围，历史核对使用当前来源的全部记录。
 
-## 数据说明
+- 和值、奇偶比、大小比仅计算红球，17–33 为大号。遗漏从最近一期往前计算，≥ 表示在所选范围内未出现。
+- 支持均匀、偏热、偏冷抽取，按和值与奇数个数过滤。历史频率不能预测未来开奖。
+- 核对常规一至六等奖，不含福运奖或派奖。以[中国福彩网公告](https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/)为准。
+- CSV 只在浏览器中处理，支持 UTF-8 或 GB18030，最多 2 MB、10,000 条。点击「导入 CSV」下载模板，替换示例行后导入。表头为期号、日期、红球、蓝球，七位期号，日期 YYYY-MM-DD，六个红球用空格分隔。
 
-应用请求中国福彩网近 200 期，缓存 15 分钟。接口失败时页面显示模拟数据。可在侧栏下载模板，替换示例行并上传 UTF-8 或 GB18030 CSV（最多 2 MB、10000 行）。期号为七位数字，日期用 YYYY-MM-DD，六个红球用空格分隔。移除文件即可恢复联网模式。
+## 数据更新
 
-核对仅覆盖当前数据中的常规一至六等奖，不含[福运奖](https://www.shantou.gov.cn/mzj/flcp/fcyw/content/post_2545219.html)或派奖。请以官方公告为准。历史频次不代表未来中奖概率。
+GitHub Actions 按北京时间每天 00:17、07:17、22:17 运行 refresh.py，实际时间可能延迟。优先读取中国福彩网公开接口。接口不可用时，使用 [yangxb919/lottery-data](https://github.com/yangxb919/lottery-data) 的公开记录，并核对重叠期号、日期和全部号码。校验失败保留上一版。维护者可在 Actions → Refresh lottery data → Run workflow 手动重试。
+
+网页读取 main 分支的 draws.json，浏览器缓存 15 分钟。「刷新数据」跳过缓存重读仓库，不会触发新的抓取。网络异常时使用较新的本地缓存或站点快照，全部不可用时明确标示模拟数据。请核对页面的最新期号和日期。
+
+## 维护
+
+GitHub Pages 从 gh-pages 分支根目录发布。main 保存网页源码、数据更新任务和原 Streamlit 版 app.py、requirements.txt。修改网页后将 index.html、style.css、app.js、draws.json 和 .nojekyll 同步到 gh-pages 根目录。日常数据更新只需更新 main 中的 draws.json。
+
