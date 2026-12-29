@@ -6,8 +6,9 @@
 <meta name="theme-color" content="#112942">
 <title>双色球 · 历史数据查询与分析</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='14' cy='16' r='13' fill='%23ee4052'/%3E%3Ccircle cx='26' cy='24' r='9' fill='%233078ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="algorithms.js?v=2"></script>
+<script defer src="app.js?v=2"></script>
 <script async src="https://cdn.plot.ly/plotly-basic-3.1.0.min.js" integrity="sha384-7U7ehGKdL5gsFu89O1kYrHLPKpTf6BJ1bIe+nke+R5+CpdiuJCH2K/TG9JuNqq5l" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -43,8 +44,7 @@
   <nav aria-label="主要功能">
     <button data-view="history" aria-pressed="true"><svg><use href="#i-history"/></svg>历史查询</button>
     <button data-view="stats"><svg><use href="#i-stats"/></svg>统计分析</button>
-    <button data-view="pick"><svg><use href="#i-pick"/></svg>条件选号</button>
-    <button data-view="check"><svg><use href="#i-check"/></svg>历史核对</button>
+    <button data-view="pick"><svg><use href="#i-pick"/></svg>选号与核对</button>
   </nav>
   <div class="range panel" id="window" hidden>
     <label for="n">统计与选号范围</label><input type="range" id="n" min="1" max="200" value="50"><b id="nLabel">近 50 期</b>
@@ -75,26 +75,63 @@
       </article>
     </div>
   </section>
-  <section id="pick" class="panel pad" hidden>
-    <h2>条件选号</h2><p>偏热时提高高频号码的权重，偏冷时提高低频号码的权重。历史频次无法预测下一期开奖。</p>
+  <section id="pick" hidden>
+    <article class="panel pad">
+    <div class="between"><h2>多算法切换与对比</h2><button id="manual" class="link"><svg><use href="#i-check"/></svg>核对已有号码</button></div>
+    <details class="guide">
+      <summary>了解 4 种生成算法和形态条件过滤</summary>
+      <dl>
+        <dt>纯随机机选</dt><dd>基准组。每组合法号码等可能，不使用历史频次。</dd>
+        <dt>冷热号加权</dt><dd>追热按出现次数加 1 加权，守冷取其倒数。可用下方开关切换方向。</dd>
+        <dt>遗漏值回归</dt><dd>按「连续未出现期数 + 1」的平方根加权。窗口内没出现的号码按窗口长度计，久未开出不意味着下期更容易出现。</dd>
+        <dt>贝叶斯概率平滑</dt><dd>采用 Dirichlet–Multinomial 模型，红蓝球分别计算，每个号码的先验计数为 5。用（频次 + 5）÷（同色总次数 + 5 × 同色号码数）平滑，减弱小样本的极端频次。</dd>
+        <dt>形态条件过滤</dt><dd>可叠加到前四种算法。可限定红球和值、奇偶比、大小比，分别排除红球和蓝球。对比时四组共用同一套条件。</dd>
+      </dl>
+    </details>
     <form id="pickForm">
-      <div class="line">
-        <label>选号方式<select id="mode"><option value="0">均匀随机</option><option value="1">偏热加权</option><option value="-1">偏冷加权</option></select></label>
-        <label>红球最小和值<input type="number" id="lo" min="21" max="183" value="21" required></label>
-        <label>红球最大和值<input type="number" id="hi" min="21" max="183" value="183" required></label>
-        <label>生成注数<input type="number" id="num" min="1" max="10" value="5" required></label>
+      <div class="line settings">
+        <label>生成算法<select id="mode">
+          <option value="random">纯随机机选</option><option value="frequency" selected>冷热号加权</option>
+          <option value="gap">遗漏值回归</option><option value="bayes">贝叶斯概率平滑</option>
+        </select></label>
+        <label>生成注数（1–10）<input type="number" id="num" min="1" max="10" value="5" required></label>
+        <fieldset class="direction"><legend>冷热号方向（对比时同样生效）</legend>
+          <div class="options"><label><input type="radio" name="direction" value="hot" checked><span>追热</span></label><label><input type="radio" name="direction" value="cold"><span>守冷</span></label></div>
+        </fieldset>
       </div>
-      <fieldset><legend>红球奇数个数 <small>可多选，不选表示不限</small></legend><div id="odds"></div></fieldset>
-      <button class="primary">生成号码</button>
+      <label class="switch"><input type="checkbox" id="filterOn" role="switch"><b>形态条件过滤</b><small>同时应用于生成和对比</small></label>
+      <fieldset id="constraints" hidden disabled>
+        <div class="line">
+          <label>红球最小和值<input type="number" id="lo" min="21" max="183" value="21" required></label>
+          <label>红球最大和值<input type="number" id="hi" min="21" max="183" value="183" required></label>
+          <label>排除红球（01–33）<input id="banRed" placeholder="如 01 15 32" maxlength="150"></label>
+          <label>排除蓝球（01–16）<input id="banBlue" placeholder="如 03 12" maxlength="80"></label>
+        </div>
+        <div class="ratioFields">
+          <fieldset><legend>奇偶比 <small>可多选，留空不限</small></legend><div id="odds" class="options"></div></fieldset>
+          <fieldset><legend>大小比 <small>17–33 为大号，留空不限</small></legend><div id="bigs" class="options"></div></fieldset>
+        </div>
+      </fieldset>
+      <div class="tools actions">
+        <button type="submit" class="primary">生成号码</button>
+        <button type="button" id="compare">⚡ 一键多算法对比</button>
+        <small>对比时每种算法各生成 1 注</small>
+      </div>
     </form>
     <div id="tickets" aria-live="polite"></div>
-  </section>
-  <section id="check" class="panel pad" hidden>
+    </article>
+    <article class="panel pad">
+      <div class="between"><h2>历史简单回测</h2><button type="button" id="runTest">运行回测</button></div>
+      <p id="testInfo"></p>
+      <div id="testResult" aria-live="polite"></div>
+    </article>
+    <article id="check" class="panel pad">
     <h2>历史核对</h2><p id="scope"></p>
     <form id="checkForm"><label for="ticket">6 个红球 + 1 个蓝球</label><div class="tools"><input id="ticket" placeholder="01 05 09 12 23 33 + 08" maxlength="90" required><button class="primary">核对记录</button></div></form>
     <div id="wins" aria-live="polite"></div>
+    </article>
   </section>
-  <footer>历史数据仅供参考，开奖结果以<a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">中国福彩网</a>公告为准。理性购彩，未成年人不得购彩。</footer>
+  <footer>所有算法仅用于历史数据分析与娱乐演示，不构成投注建议。<br>开奖结果以<a href="https://www.cwl.gov.cn/ygkj/wqkjgg/ssq/" target="_blank" rel="noopener">中国福彩网</a>公告为准。理性购彩，未成年人不得购彩。</footer>
 </main>
 <dialog id="modal">
   <div class="between"><h2>导入历史数据</h2><button id="close" aria-label="关闭">×</button></div>
