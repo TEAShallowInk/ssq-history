@@ -257,6 +257,7 @@ function renderStats() {
 function syncWindow() {
   n=Number($("n").value);
   $("nLabel").textContent="近 "+n+" 期";
+  resetStrategy();
   if (current==="stats"&&data.length) renderStats();
 }
 function view(name) {
@@ -270,62 +271,96 @@ function view(name) {
   if (name==="stats"&&data.length) renderStats();
 }
 
-function weighted(pool,mode,count) {
-  const choices=pool.slice(), out=[];
-  for(let j=0;j<count;j++) {
-    const weights=choices.map(x=>(x.count+1)**mode);
-    let threshold=Math.random()*sum(weights), k=0;
-    while (k<weights.length-1 && threshold>=weights[k]) threshold-=weights[k++];
-    out.push(choices.splice(k,1)[0].number);
-  }
-  return out.sort((a,b)=>a-b);
+function strategyStats(rows) {
+  return {red:statistics(rows),blue:statistics(rows,true)};
 }
-function choose(event) {
-  event.preventDefault();
-  const mode=Number($("mode").value), lo=Number($("lo").value), hi=Number($("hi").value);
-  const num=Number($("num").value), allowed=all("#odds :checked").map(c=>Number(c.value));
-  const box=$("tickets");
-  if(lo>hi) {box.textContent="最小和值不能超过最大和值。";return;}
-  const recent=data.slice(0,n), rp=statistics(recent), bp=statistics(recent,true);
-  const valid=a=>sum(a)>=lo && sum(a)<=hi && (!allowed.length||allowed.includes(odds(a)));
-  const picks=new Map();
-  const add=red=>{
-    const blue=weighted(bp,mode,1)[0];
-    picks.set(red.join("-")+"+"+blue,{red,blue});
-  };
-  for(let k=0;k<2500 && picks.size<num;k++) {
-    const red=weighted(rp,mode,6);
-    if (valid(red)) add(red);
-  }
-  // For very restrictive filters, collect valid combinations with sum pruning.
-  if(picks.size<num) {
-    const candidates=[];
-    function collect(start,a,total) {
-      const left=6-a.length;
-      if(!left) {
-        if(valid(a)) candidates.push({number:a,weight:a.reduce((w,x)=>w*(rp[x-1].count+1)**mode,1)});
-        return;
-      }
-      if(total+left*(67-left)/2<lo || total+left*(2*start+left-1)/2>hi) return;
-      for(let i=start;i<=34-left;i++) collect(i+1,[...a,i],total+i);
-    }
-    collect(1,[],0);
-    const total=candidates.reduce((t,c)=>t+c.weight,0);
-    for(let k=0;k<300 && total && picks.size<num;k++) {
-      let v=Math.random()*total;
-      const choice=candidates.find(c=>(v-=c.weight)<0)||candidates.at(-1);
-      add(choice.number);
-    }
-  }
-  const list=[...picks.values()];
-  box.innerHTML=list.length?'<p>按近 '+n+' 期生成，共 '+list.length+' 注</p>'+list.map((t,i)=>
-    '<div class="ticketRow">'+balls(t)+'<small>和值 '+sum(t.red)+' · 奇偶比 '+ratio(odds(t.red))+'</small><button type="button" class="link" data-test="'+i+'">核对这注 →</button></div>').join(""):"没有符合条件的号码，请调整和值或奇数个数。";
-  all("[data-test]").forEach(btn=>btn.onclick=()=>{
-    const t=list[btn.dataset.test];
-    $("ticket").value=t.red.map(pad).join(" ")+" + "+pad(t.blue);
-    view("check");
-    check();
+function direction() {
+  return document.querySelector('input[name="direction"]:checked').value;
+}
+function methodLabel(key) {
+  const suffix=key==="frequency" ? (direction()==="cold"?" · 守冷":" · 追热") : "";
+  return Lottery.methods[key]+suffix;
+}
+function exclusions(id,max) {
+  const text=$(id).value.trim();
+  if (!text) return [];
+  const parts=text.split(/[\s,，、]+/);
+  if (parts.some(x=>!/^\d{1,2}$/.test(x)||Number(x)<1||Number(x)>max))
+    throw Error((max===33?"红球":"蓝球")+"排除号码应为 01–"+max+"，用空格或逗号分隔。");
+  return parts.map(Number);
+}
+function selectedPool() {
+  if (!$("filterOn").checked) return Lottery.buildPool();
+  const checked=id=>all("#"+id+" :checked").map(c=>Number(c.value));
+  return Lottery.buildPool({
+    lo:Number($("lo").value),hi:Number($("hi").value),odds:checked("odds"),big:checked("bigs"),
+    banRed:exclusions("banRed",33),banBlue:exclusions("banBlue",16)
   });
+}
+function checkTicket(t) {
+  $("ticket").value=t.red.map(pad).join(" ")+" + "+pad(t.blue);
+  check();
+  $("check").scrollIntoView({block:"start"});
+}
+function ticketCard(t,i,comparison) {
+  const metrics=[["和值",sum(t.red)],["奇偶比",ratio(odds(t.red))],["大小比",ratio(t.red.filter(x=>x>=17).length)]];
+  const heading=comparison?methodLabel(t.method):"第 "+(i+1)+" 注";
+  return '<article class="choice"><div class="between"><b>'+heading+'</b>'+
+    '<button type="button" class="link" data-test="'+i+'">核对这注</button></div>'+
+    '<div class="choiceBalls">'+balls(t)+'</div><div class="choiceData">'+
+    metrics.map(([name,value])=>'<span>'+name+' <b>'+value+'</b></span>').join("")+
+    '</div><div class="score">匹配指数 <b>'+t.score+'</b></div></article>';
+}
+function choose(compare) {
+  const box=$("tickets");
+  if (!$("pickForm").reportValidity()) return;
+  let pool;
+  try {pool=selectedPool();}
+  catch(e) {box.textContent=e.message;return;}
+  const stats=strategyStats(data.slice(0,n)), count=Number($("num").value);
+  const key=$("mode").value;
+  const keys=compare?Object.keys(Lottery.methods):[key];
+  const list=keys.flatMap(k=>Lottery.generate(pool,stats,k,direction(),compare?1:count));
+  const title=compare?"四种算法对比":methodLabel(key)+" · "+list.length+" 注";
+  const filtered=$("filterOn").checked?" · 已开启形态过滤":"";
+  box.innerHTML='<h3>'+title+'<small>近 '+n+' 期'+filtered+'</small></h3>'+
+    (!compare && list.length<count?'<p>符合条件的不重复组合只有 '+list.length+' 注，已全部列出。</p>':"")+
+    '<div class="choiceGrid">'+list.map((t,i)=>ticketCard(t,i,compare)).join("")+'</div>'+
+    '<p class="footnote">匹配指数以同色号码的平均权重为 100，取这 7 个号码相对权重的几何平均。随机机选恒为 100。指数仅反映各自算法的偏好，不能用来比较中奖概率。</p>';
+  all("[data-test]").forEach(btn=>btn.onclick=()=>checkTicket(list[btn.dataset.test]));
+}
+function resetStrategy() {
+  $("tickets").replaceChildren();
+  $("testResult").replaceChildren();
+  const enabled=$("filterOn").checked;
+  $("constraints").hidden=$("constraints").disabled=!enabled;
+  const count=Math.min(data.length-1,50);
+  $("runTest").disabled=count<1;
+  $("testInfo").textContent=count<1?"至少需要两期数据才能回测。":
+    methodLabel($("mode").value)+(enabled?"（含过滤）":"")+" vs 纯随机机选（无过滤）。回测最近 "+
+    count+" 期，每组每期各 1 注。只使用目标期之前最近 "+n+" 期，不足时使用全部较早记录。";
+}
+function runTest() {
+  for(const input of [$("lo"),$("hi")]) if (!input.reportValidity()) return;
+  const box=$("testResult"), key=$("mode").value;
+  let pool;
+  try {pool=selectedPool();}
+  catch(e) {box.textContent=e.message;return;}
+  const {selected,control,rounds}=Lottery.backtest(data,n,key,direction(),pool,strategyStats);
+  const same=key==="random"&&!$("filterOn").checked;
+  const groups=[selected,control];
+  const cell=(value,k)=>'<td><span class="barTrack"><span class="barFill group'+k+'" style="width:'+
+    100*value/rounds+'%"></span></span><b>'+value+' 期</b></td>';
+  const row=(name,values)=>'<tr><th scope="row">'+name+'</th>'+values.map(cell).join("")+'</tr>';
+  const average=g=>(sum(g.red.map((v,i)=>i*v))/rounds).toFixed(2);
+  box.innerHTML='<h3>命中分布<small>第 '+data[rounds-1].code+' 至 '+data[0].code+' 期</small></h3>'+
+    '<table class="hits"><thead><tr><th>命中情况</th><th>当前策略</th><th>随机基准</th></tr></thead><tbody>'+
+    selected.red.map((_,i)=>row("红球 "+i+" 个",groups.map(g=>g.red[i]))).join("")+
+    row("命中蓝球",groups.map(g=>g.blue))+
+    '<tr><th scope="row">平均命中红球</th>'+groups.map(g=>'<td>'+average(g)+' 个 / 期</td>').join("")+
+    '</tr></tbody></table><p class="footnote">'+
+    (same?"当前策略就是无过滤的随机基准，两组结果相同。":"")+
+    '两组使用相同的固定随机种子，便于复现。蓝球单独统计，可与红球命中重叠。少量历史模拟不能证明未来表现。</p>';
 }
 
 function prize(count,blue) {
@@ -349,16 +384,21 @@ function check(event) {
 all("[data-view]").forEach(btn=>btn.onclick=()=>view(btn.dataset.view));
 all("[data-n]").forEach(btn=>btn.onclick=()=>{
   $("n").value=btn.dataset.n;
-  $("tickets").replaceChildren();
   syncWindow();
 });
 $("n").oninput=()=>{$("nLabel").textContent="近 "+$("n").value+" 期";};
-$("n").onchange=()=>{$("tickets").replaceChildren();syncWindow();};
-$("odds").innerHTML=Array.from({length:7},(_,i)=>'<label><input type="checkbox" value="'+i+'"><span>'+i+'</span></label>').join("");
+$("n").onchange=syncWindow;
+for (const id of ["odds","bigs"]) {
+  $(id).innerHTML=Array.from({length:7},(_,i)=>
+    '<label><input type="checkbox" value="'+i+'"><span>'+ratio(i)+'</span></label>').join("");
+}
 $("checkForm").onsubmit=check;
 $("ticket").oninput=()=>$("wins").replaceChildren();
-$("pickForm").onsubmit=choose;
-$("pickForm").oninput=()=>$("tickets").replaceChildren();
+$("pickForm").onsubmit=event=>{event.preventDefault();choose(false);};
+$("compare").onclick=()=>choose(true);
+$("manual").onclick=()=>{$("ticket").focus();$("check").scrollIntoView({block:"start"});};
+$("runTest").onclick=runTest;
+$("pickForm").oninput=resetStrategy;
 $("code").oninput=$("day").oninput=()=>{page=1;historyRows();};
 $("reset").onclick=resetFilters;
 $("prev").onclick=()=>{page--;historyRows();$("history").scrollIntoView();};

@@ -81,10 +81,66 @@ input[type=range]{flex:1;min-width:90px;accent-color:var(--blue);padding:0}
 .line{gap:16px;flex-wrap:wrap}
 .line label{display:grid;gap:7px;flex:1;min-width:130px}
 fieldset{padding:0;border:none;margin:24px 0}legend small{margin-left:6px}
-#odds{gap:8px;margin-top:10px}#odds label{cursor:pointer}#odds input{position:absolute;opacity:0;width:1px;height:1px;padding:0;min-height:0}
-#odds span{display:inline-grid;place-items:center;border-radius:8px;border:1px solid #ccd7e4;width:36px;height:36px}
-#odds :checked+span{color:var(--blue);border-color:currentColor;background:#f0f6ff}
-#odds :focus-visible+span{outline:2px solid var(--blue)}
+#pick{display:grid;gap:16px}
+#pick>article{min-width:0}
+#pick h3{font-size:16px;margin:22px 0 12px}
+#pick h3 small{margin-left:12px;display:inline-block}
+#manual svg{width:15px}
+.guide{border-bottom:1px solid var(--hair);padding:8px 0 16px;margin-bottom:20px}
+.guide summary{cursor:pointer;color:var(--blue);font-size:13px}
+.guide dl{display:grid;grid-template-columns:auto 1fr;gap:12px 24px;background:#f6f9fd;border-radius:10px;padding:16px;margin:12px 0 0}
+.guide dt{font-weight:600}
+.guide dd{margin:0;color:var(--sub)}
+#pick fieldset{min-width:0;margin:0}
+#pick legend{padding:0}
+.settings{align-items:flex-end}
+.settings>label:first-child{flex:1.4}
+#pick .settings .direction{flex:1 1 215px;min-width:195px}
+#pick .options{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+#pick .options label{display:block;cursor:pointer;position:relative;min-width:0}
+.options input{position:absolute;opacity:0;width:1px;height:1px;padding:0;min-height:0}
+.options span{display:grid;place-items:center;border-radius:8px;border:1px solid #ccd7e4;min-width:40px;height:35px;font-weight:500}
+.options :checked+span{color:var(--blue);border-color:#6398e1;background:#eff5ff;font-weight:600}
+.options :focus-visible+span{outline:2px solid var(--blue)}
+.direction label{flex:1}
+.direction .options span{height:39px}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;margin:22px 0;width:fit-content}
+.switch input{appearance:none;min-height:0;height:22px;width:38px;border:0;background:#c2cddb;border-radius:16px;padding:3px;margin:0;cursor:pointer}
+.switch input:before{content:"";display:block;width:16px;height:16px;background:white;border-radius:50%;box-shadow:0 1px 3px #0c1d3a30;transition:transform .15s}
+.switch input:checked{background:var(--blue)}
+.switch input:checked:before{transform:translateX(16px)}
+#pick #constraints{background:#f6f9fd;border-radius:10px;padding:18px;margin:-6px 0 20px}
+#constraints .options span{background:white}
+#constraints .options :checked+span{background:#e2edff}
+.ratioFields{display:flex;gap:18px;flex-wrap:wrap;margin-top:18px}
+.ratioFields fieldset{flex:1 1 350px}
+.actions{flex-wrap:wrap}
+#compare{min-height:42px;border-color:#b6cff7;color:#164fb0;background:#edf5ff}
+#compare:hover{background:#dcecff}
+.choiceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px;align-items:start}
+.choice{background:#f8faff;border:1px solid #dfe6f3;border-radius:12px;padding:13px}
+.choiceBalls,.choiceData{display:flex;align-items:center;justify-content:space-between;max-width:308px}
+.choiceBalls{margin:14px 0}
+.choiceBalls .ball{width:26px;height:26px;font-size:13px}
+.choiceData,.score{font-size:12px;color:var(--sub)}
+.choiceData b{color:var(--ink);font-size:14px}
+.score{margin-top:10px;border-top:1px solid #e0e7ef;padding-top:9px}
+.score b{margin-left:4px;font-size:15px;color:var(--blue)}
+#testInfo,.footnote{margin:10px 0 0}
+#check{scroll-margin-top:12px}
+.hits{table-layout:fixed}
+.hits th:first-child{width:18%;min-width:100px}
+.hits th,.hits td{padding:8px 12px;font-size:13px}
+.hits thead th{font-weight:600}
+.hits tbody th{background:#fff}
+.hits td b{display:inline-block;min-width:49px;text-align:right;color:var(--ink);font-weight:500}
+.barTrack,.barFill{display:inline-block;border-radius:5px;height:9px;vertical-align:middle}
+.barTrack{width:calc(100% - 55px);background:#eff3f8;text-align:left;line-height:0}
+.barFill{background:var(--blue)}
+.barFill.group1{background:#7792ae}
+.hits thead th:nth-child(2){color:var(--blue)}
+.hits tbody tr:nth-last-child(2) th{color:var(--blue)}
+.hits tbody tr:last-child>*{background:#f6f9fd}
 .primary{min-height:42px;padding:9px 22px}
 .ticketRow{gap:9px;padding:13px 0;border-bottom:1px solid var(--hair);flex-wrap:wrap}
 .ticketRow button{margin-left:auto}
@@ -126,6 +182,24 @@ footer{text-align:center;padding:28px 0 38px}
   td .ball+.ball,td .plus,.ticketRow .plus{margin:0}
   .ticketRow{gap:5px}.range .tools{width:100%;justify-content:flex-end}
   #miss{grid-template-columns:1fr}.line{gap:10px}.primary{padding:8px 14px}
-  #odds{gap:5px}#odds span{width:32px;height:32px}
+  #pick h2{font-size:16px}
+  .guide dl{display:block}.guide dt:not(:first-child){margin-top:12px}
+  .settings>label:first-child{min-width:140px}
+  #pick .settings .direction{flex-basis:100%}
+  #num{width:100%}
+  #pick #constraints{padding:12px}
+  .line label{min-width:109px}
+  #pick .options{gap:4px}
+  .options span{min-width:33px;font-size:12px}
+  .direction .options span{font-size:14px}
+  .switch{gap:6px}.switch small{font-size:11px}
+  .actions button{flex:1}
+  .actions small{width:100%}
+  .choiceBalls .ball{width:clamp(24px,8vw,31px);height:clamp(24px,8vw,31px)}
+  .hits td,.hits th{padding:8px 3px;font-size:12px}
+  .hits th:first-child{width:26%}
+  .hits tbody th{white-space:normal}
+  .hits td b{min-width:37px}
+  .barTrack{width:calc(100% - 39px)}
   footer{font-size:12px}
 }
